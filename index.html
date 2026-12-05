@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow">
+<title>鶴橋商店 RPA 本人確認</title>
+<style>
+body{font:16px system-ui,sans-serif;max-width:680px;margin:20px auto;padding:0 16px;color:#193343;background:#fff}
+button{font:inherit;padding:10px 14px;margin:8px 0;border:1px solid #115781;border-radius:6px;background:#115781;color:#fff}
+button[disabled]{opacity:.5}
+.meta{color:#5a6b78;font-size:13px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<!--
+  2026-12-05 Claude：鶴橋商店 RPA の本人確認のページ（GitHub Pages）。秘密の値は入れない。
+  複数のGoogleアカウントでログインしたブラウザでも止まらないよう、script.google.com の画面を開かず、
+  RPAログイン専用（GAS）とはデータだけ（fetch・Cookieなし）でやり取りする。
+-->
+<h1 id="title">鶴橋商店 RPA 本人確認</h1>
+<div id="msg" role="status" aria-live="polite"></div>
+<button id="go" type="button" hidden>Googleで本人確認</button>
+<p id="stage" class="meta"></p>
+<script>
+(function(){
+  var API='https://script.google.com/macros/s/AKfycby91eOmOMV5mToRd0ynThp1r--Egv7euRz0j-GWQcnasVZwUrrZAPGzZj4uqw2akgRL/exec';
+  var $=function(id){return document.getElementById(id);};
+  function show(title,lines,stage){$('title').textContent=title;var m=$('msg');m.replaceChildren();(lines||[]).forEach(function(t){var p=document.createElement('p');p.textContent=t;m.append(p);});$('stage').textContent=stage?'止まった所：'+stage:'';}
+  function call(body){
+    return fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},credentials:'omit',redirect:'follow',body:JSON.stringify(body)})
+      .then(function(r){return r.json();});
+  }
+  var q=new URLSearchParams(location.search);
+  var pair=q.get('pair')||'',code=q.get('code')||'',state=q.get('state')||'',error=q.get('error')||'';
+  // 戻ってきた券や結果を、アドレス欄と履歴に残さない
+  if(location.search)history.replaceState(null,'',location.pathname);
+  if(code||state||error){
+    show('本人確認を確かめています…',['このままお待ちください。']);
+    call({fn:'finish',code:code,state:state,error:error}).then(function(o){
+      show(o.title||'本人確認ができませんでした',o.lines||[],o.ok?'':o.stage);
+    }).catch(function(){show('本人確認ができませんでした',['通信できませんでした。電波のよいところで、RPAホームのタブからやり直してください。']);});
+    return;
+  }
+  if(!/^[A-Za-z0-9_-]{43,128}$/.test(pair)){
+    show('鶴橋商店 RPA 本人確認',['このページを直接開いています。本人確認は、RPAホームの「AI連携」タブ（管理者）か「SNS返信」タブ（スタッフ）のボタンから開いてください。']);
+    return;
+  }
+  var ai=pair.charAt(0)==='A';
+  show(ai?'AI連携の管理者本人確認':'SNS返信のスタッフ本人確認',[ai?'AI連携の管理者のGoogleアカウントで本人確認します。':'SNS返信のスタッフのGoogleアカウントで本人確認します。','「Googleで本人確認」を押して、アカウントを選んでください。']);
+  var go=$('go');go.hidden=false;
+  go.onclick=function(){
+    go.disabled=true;show(ai?'AI連携の管理者本人確認':'SNS返信のスタッフ本人確認',['Googleの本人確認を準備中…']);
+    call({fn:'start',pair:pair}).then(function(o){
+      if(o&&o.ok&&typeof o.url==='string'&&o.url.indexOf('https://accounts.google.com/')===0){location.assign(o.url);return;}
+      go.disabled=false;show((o&&o.title)||'本人確認を準備できませんでした',(o&&o.lines)||[]);
+    }).catch(function(){go.disabled=false;show('本人確認を準備できませんでした',['通信できませんでした。電波のよいところで、もう一度押してください。']);});
+  };
+})();
+</script>
+</body>
+</html>
